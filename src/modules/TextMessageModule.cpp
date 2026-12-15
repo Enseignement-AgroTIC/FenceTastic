@@ -9,6 +9,7 @@
 #include "graphics/SharedUIDisplay.h"
 #include "graphics/draw/MessageRenderer.h"
 #include "main.h"
+#include <cstring>
 TextMessageModule *textMessageModule;
 
 ProcessMessage TextMessageModule::handleReceived(const meshtastic_MeshPacket &mp)
@@ -21,23 +22,24 @@ ProcessMessage TextMessageModule::handleReceived(const meshtastic_MeshPacket &mp
     textPacketList[textPacketListIndex] = mp.id;
     textPacketListIndex = (textPacketListIndex + 1) % TEXT_PACKET_LIST_SIZE;
 
-    // We only store/display messages destined for us.
-    devicestate.rx_text_message = mp;
-    devicestate.has_rx_text_message = true;
-    IF_SCREEN(
-        // Guard against running in MeshtasticUI or with no screen
-        if (config.display.displaymode != meshtastic_Config_DisplayConfig_DisplayMode_COLOR) {
-            // Store in the central message history
-            const StoredMessage &sm = messageStore.addFromPacket(mp);
-
-            // Pass message to renderer (banner + thread switching + scroll reset)
-            // Use the global Screen singleton to retrieve the current OLED display
-            auto *display = screen ? screen->getDisplayDevice() : nullptr;
-            graphics::MessageRenderer::handleNewMessage(display, sm, mp);
-        })
-    // Only trigger screen wake if configuration allows it
-    if (shouldWakeOnReceivedMessage()) {
-        powerFSM.trigger(EVENT_RECEIVED_MSG);
+    // Les trames FENCE1 servent à synchroniser le polygone. Elles sont
+    // transmises aux observateurs (GeofenceModule), mais ne doivent pas
+    // encombrer l'historique de conversation de l'utilisateur.
+    const bool isFenceControl = mp.decoded.payload.size >= 7 &&
+                                memcmp(mp.decoded.payload.bytes, "FENCE1|", 7) == 0;
+    if (!isFenceControl) {
+        devicestate.rx_text_message = mp;
+        devicestate.has_rx_text_message = true;
+        IF_SCREEN(
+            // Guard against running in MeshtasticUI or with no screen
+            if (config.display.displaymode != meshtastic_Config_DisplayConfig_DisplayMode_COLOR) {
+                const StoredMessage &sm = messageStore.addFromPacket(mp);
+                auto *display = screen ? screen->getDisplayDevice() : nullptr;
+                graphics::MessageRenderer::handleNewMessage(display, sm, mp);
+            })
+        if (shouldWakeOnReceivedMessage()) {
+            powerFSM.trigger(EVENT_RECEIVED_MSG);
+        }
     }
 
     // Notify any observers (e.g. external modules that care about packets)
