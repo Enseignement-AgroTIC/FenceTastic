@@ -1,0 +1,36 @@
+name: Cloture - build collar firmware
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop_basile_v2]
+    paths:
+      - "src/**"
+      - "variants/esp32s3/heltec_wireless_tracker_v2/**"
+      - "userPrefs.jsonc"
+      - "extra_scripts/cloture_embed_page.py"
+      - ".github/workflows/cloture-build.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini', 'variants/esp32/*.ini', 'variants/esp32s3/esp32s3.ini') }}
+      - run: pip install -U platformio
+      - run: pio run -e cloture-tracker-v2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-cloture-tracker-v2
+          path: |
+            .pio/build/cloture-tracker-v2/firmware-*.factory.bin
+            .pio/build/cloture-tracker-v2/firmware-*.bin
+            .pio/build/cloture-tracker-v2/littlefs-*.bin

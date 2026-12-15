@@ -2,6 +2,7 @@
 pio
 pio.tar
 web
+!/src/modules/cloture/web/
 web.tar
 
 # ignore vscode IDE settings files

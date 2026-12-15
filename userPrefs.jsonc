@@ -1,4 +1,17 @@
 {
+  // --- Clôture virtuelle (fork) : valeurs d'usine des colliers. Appliquées au premier démarrage après un
+  // flash avec effacement complet (« Full Erase »). Changez la clé PSK avant de publier ce dépôt : tous les
+  // colliers d'une même exploitation doivent partager la même clé.
+  "USERPREFS_CONFIG_LORA_REGION": "meshtastic_Config_LoRaConfig_RegionCode_EU_868",
+  "USERPREFS_CHANNELS_TO_WRITE": "1",
+  "USERPREFS_CHANNEL_0_NAME": "cloture-mobilab",
+  "USERPREFS_CHANNEL_0_PSK": "{ 0x7c, 0xa7, 0x56, 0x3a, 0x5c, 0xde, 0x35, 0xfa, 0x9a, 0x28, 0x76, 0x3e, 0x43, 0x83, 0xe2, 0xae, 0x2e, 0x22, 0xb6, 0x73, 0xa0, 0x72, 0x9b, 0x5a, 0x05, 0xb7, 0x03, 0xef, 0xf3, 0x96, 0xd8, 0xea }",
+  "USERPREFS_CONFIG_GPS_MODE": "meshtastic_Config_PositionConfig_GpsMode_ENABLED",
+  "USERPREFS_CONFIG_GPS_UPDATE_INTERVAL": "30",
+  "USERPREFS_CONFIG_SMART_POSITION_ENABLED": "false",
+  "USERPREFS_CONFIG_POSITION_BROADCAST_INTERVAL": "3600",
+  "USERPREFS_CONFIG_DEVICE_TELEM_UPDATE_INTERVAL": "3600",
+
   // "USERPREFS_BUTTON_PIN": "36",
   // "USERPREFS_CHANNELS_TO_WRITE": "3",
   // "USERPREFS_CHANNEL_0_DOWNLINK_ENABLED": "false",

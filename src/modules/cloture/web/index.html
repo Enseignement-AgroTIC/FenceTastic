@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paramétrage collier</title>
+<style>
+:root{--bg:#f3f1ea;--card:#fff;--ink:#1f2a1c;--mut:#6b7363;--line:#dcd8cc;--acc:#2f6b3a;--acc2:#e9f1e6;
+--ok:#2e8b46;--warn:#d9822b;--bad:#c63b32;--info:#2f6fb5;--idle:#9aa092}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:18px;font-weight:650}
+header .sub{opacity:.85;font-size:13px;margin-top:2px}
+main{max-width:860px;margin:0 auto;padding:12px 16px 40px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px}
+h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.kv{background:var(--acc2);border-radius:8px;padding:8px 10px}
+.kv b{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.kv span{font-weight:600}
+.banner{border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.banner.warn{background:#fdf0e2;border:1px solid #f0c48f}
+.banner.ok{background:#e6f4e9;border:1px solid #a9d6b4}
+.banner.bad{background:#fbe7e5;border:1px solid #eeb0aa}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:500;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.id{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+tr.self td{background:#f8faf6}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--idle)}
+.s-ok .dot{background:var(--ok)}.s-warn .dot{background:var(--warn)}.s-bad .dot{background:var(--bad)}.s-info .dot{background:var(--info);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.mut{color:var(--mut);font-size:12px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button,.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 14px;border-radius:8px;font:inherit;cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;padding:12px 20px;font-size:16px}
+button:disabled{opacity:.5;cursor:default}
+label.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+label.field input{font:inherit;color:var(--ink);padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:100%}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button[aria-pressed=true]{background:var(--acc2);border-color:var(--acc);font-weight:600}
+#map,#svgwrap{height:340px;border:1px solid var(--line);border-radius:8px;background:#eef0e8;overflow:hidden}
+#svgwrap svg{width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin-top:8px}
+.err{color:var(--bad);font-weight:600}
+.hint{font-size:12px;color:var(--mut);margin-top:6px}
+@media(max-width:560px){td.hide,th.hide{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Paramétrage du troupeau</h1>
+  <div class="sub" id="selfline">Connexion au collier…</div>
+</header>
+<main>
+  <section>
+    <h2>Ce collier</h2>
+    <div class="grid" id="selfgrid"></div>
+  </section>
+
+  <section>
+    <h2><span class="n">1</span>Colliers du réseau</h2>
+    <div id="herdcheck"></div>
+    <table>
+      <thead><tr><th></th><th>Collier</th><th class="hide">Signal</th><th>Dernière info</th><th>État</th></tr></thead>
+      <tbody id="nodes"></tbody>
+    </table>
+    <div class="row">
+      <button id="discover">Rechercher les colliers</button>
+      <button id="selall">Tout cocher</button>
+      <button id="selnone">Tout décocher</button>
+      <span class="mut" id="selcount"></span>
+    </div>
+    <div class="legend">
+      <span class="s-ok"><span class="dot"></span>polygone reçu / à jour</span>
+      <span class="s-info"><span class="dot"></span>envoi en cours</span>
+      <span class="s-warn"><span class="dot"></span>incomplet, renvoi</span>
+      <span class="s-bad"><span class="dot"></span>échec</span>
+      <span><span class="dot"></span>autre version / pas de réponse</span>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>Parcelle</h2>
+    <div class="tabs">
+      <button id="tabfile" aria-pressed="true">Fichier GeoJSON</button>
+      <button id="tabdraw" aria-pressed="false">Dessiner sur la carte</button>
+    </div>
+    <div id="filepane">
+      <input type="file" id="file" accept=".geojson,.json,application/geo+json,application/json">
+      <div class="hint">Polygone en WGS84 (EPSG:4326), par exemple exporté depuis QGIS. Seul le contour extérieur du premier polygone est utilisé.</div>
+    </div>
+    <div id="drawpane" hidden>
+      <div class="hint" id="drawhint">Touchez la carte pour placer les sommets dans l'ordre.</div>
+      <div class="row" style="margin:6px 0 8px">
+        <button id="undo">Annuler le dernier point</button>
+        <button id="clear">Effacer</button>
+        <button id="usecur">Reprendre la parcelle actuelle</button>
+      </div>
+    </div>
+    <div id="map" hidden></div>
+    <div id="svgwrap"></div>
+    <div class="row mut" id="polyinfo">Aucun polygone chargé.</div>
+    <div id="polyerr" class="err"></div>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>Réglages et envoi</h2>
+    <div class="grid">
+      <label class="field">Numéro de troupeau<input id="troupeau" type="number" min="1" inputmode="numeric"></label>
+      <label class="field">Bordure (m)<input id="border" type="number" min="1" max="1000" value="20" inputmode="numeric"></label>
+      <label class="field">Position envoyée toutes les (min)<input id="interval" type="number" min="1" max="60" value="5" inputmode="numeric"></label>
+      <label class="field">Buzzer<span style="display:flex;align-items:center;gap:8px;color:var(--ink)"><input id="buzzer" type="checkbox" checked> activé</span></label>
+    </div>
+    <div class="row">
+      <button class="primary" id="send" disabled>Envoyer aux colliers cochés</button>
+      <span id="sendmsg"></span>
+    </div>
+    <div class="hint">Une fois l'envoi terminé, rebasculez l'interrupteur de paramétrage : le collier redémarre en mode normal.</div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const E7=1e7, MAXPTS=250;
+const ZONES=["pas de parcelle","pas de GPS","dedans","bordure","dehors"];
+let note="", state=null, poly=[], selected=new Set(), selInit=false, leaflet=null, map=null, layers={}, drawMode=false;
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function ago(s){if(s<0||s==null)return"—";if(s<60)return s+" s";if(s<3600)return Math.round(s/60)+" min";return Math.round(s/3600)+" h"}
+function shortId(id){return id}
+
+async function api(path,opt){const r=await fetch(path,opt);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j}
+
+// ---- geometry helpers (local equirectangular, metres) ----
+function proj(pts){const la0=pts[0][0]/E7,lo0=pts[0][1]/E7,k=Math.cos(la0*Math.PI/180),R=6371008.8*Math.PI/180;
+  return pts.map(p=>[(p[1]/E7-lo0)*k*R,(p[0]/E7-la0)*R])}
+function areaPerim(pts){if(pts.length<3)return[0,0];const q=proj(pts);let a=0,per=0;
+  for(let i=0,j=q.length-1;i<q.length;j=i++){a+=q[j][0]*q[i][1]-q[i][0]*q[j][1];per+=Math.hypot(q[i][0]-q[j][0],q[i][1]-q[j][1])}
+  return[Math.abs(a/2),per]}
+function simplify(pts,max){ // Douglas-Peucker on a closed ring, tolerance grows until it fits
+  if(pts.length<=max)return pts;const q=proj(pts);let tol=0.5,out=pts;
+  function dp(a,b,keep){let m=-1,dm=0;const ax=q[a][0],ay=q[a][1],bx=q[b][0],by=q[b][1],dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;
+    for(let i=a+1;i<b;i++){let t=L?((q[i][0]-ax)*dx+(q[i][1]-ay)*dy)/L:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(q[i][0]-ax-t*dx,q[i][1]-ay-t*dy);if(d>dm){dm=d;m=i}}
+    if(dm>tol){keep[m]=1;dp(a,m,keep);dp(m,b,keep)}}
+  while(out.length>max&&tol<1e5){const keep=new Uint8Array(q.length);const mid=Math.floor(q.length/2);keep[0]=keep[mid]=keep[q.length-1]=1;
+    dp(0,mid,keep);dp(mid,q.length-1,keep);out=pts.filter((_,i)=>keep[i]);tol*=1.6}
+  return out}
+
+// ---- GeoJSON ----
+function ringsFrom(g){if(!g)return[];switch(g.type){
+  case"FeatureCollection":return g.features.flatMap(f=>ringsFrom(f));
+  case"Feature":return ringsFrom(g.geometry);
+  case"GeometryCollection":return g.geometries.flatMap(ringsFrom);
+  case"Polygon":return g.coordinates.length?[g.coordinates[0]]:[];
+  case"MultiPolygon":return g.coordinates.map(p=>p[0]).filter(Boolean);
+  default:return[]}}
+function loadGeoJSON(text){
+  let g;try{g=JSON.parse(text)}catch(e){throw new Error("Fichier illisible : ce n'est pas du JSON valide.")}
+  const rings=ringsFrom(g);if(!rings.length)throw new Error("Aucun polygone trouvé dans le fichier.");
+  if(rings.length>1)note="Le fichier contient "+rings.length+" polygones : seul le premier est utilisé.";
+  let r=rings[0];
+  if(r.some(c=>!Array.isArray(c)||Math.abs(c[0])>180||Math.abs(c[1])>90))
+    throw new Error("Coordonnées hors WGS84. Réexportez le fichier en EPSG:4326.");
+  let pts=r.map(c=>[Math.round(c[1]*E7),Math.round(c[0]*E7)]);
+  if(pts.length>3&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1])pts.pop();
+  if(pts.length<3)throw new Error("Le polygone a moins de 3 sommets.");
+  return pts}
+
+$("file").addEventListener("change",async ev=>{
+  const f=ev.target.files[0];if(!f)return;$("polyerr").textContent="";note="";
+  try{let pts=loadGeoJSON(await f.text());
+    if(pts.length>MAXPTS){const n=pts.length;pts=simplify(pts,MAXPTS);note=(note?note+" ":"")+"Contour simplifié de "+n+" à "+pts.length+" sommets."}
+    setPoly(pts,true)}catch(e){$("polyerr").textContent=e.message}});
+
+function setPoly(pts,fit){poly=pts;renderPoly(fit);updateSendButton()}
+
+function renderPoly(fit){
+  const [a,p]=areaPerim(poly);
+  $("polyinfo").textContent=poly.length>=3?(poly.length+" sommets · "+(a/1e4).toFixed(2)+" ha · périmètre "+Math.round(p)+" m"+(note?" · "+note:"")):(poly.length?poly.length+" sommet(s) placé(s).":"Aucun polygone chargé.");
+  if(map)drawLeaflet(fit);else drawSvg();}
+
+function peerPositions(){if(!state)return[];const out=[];
+  for(const n of state.nodes)if(n.st&&(n.st.lat||n.st.lon))out.push({lat:n.st.lat,lon:n.st.lon,zone:n.st.zone,label:n.short||n.id});
+  if(state.self.fix)out.push({lat:state.self.lat,lon:state.self.lon,zone:state.self.zone,label:"moi"});return out}
+const ZCOL=["#9aa092","#9aa092","#2e8b46","#d9822b","#c63b32"];
+
+function drawSvg(){
+  const w=$("svgwrap");const pts=poly.length?poly:(curFence||[]);const peers=peerPositions();
+  const all=pts.concat(peers.map(p=>[p.lat,p.lon]));
+  if(!all.length){w.innerHTML='<svg viewBox="0 0 100 60"><text x="50" y="32" text-anchor="middle" font-size="5" fill="#6b7363">Aucun polygone</text></svg>';return}
+  const q=proj(all);let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const [x,y] of q){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const W=1000,H=600,pad=30,s=Math.min((W-2*pad)/Math.max(x1-x0,1),(H-2*pad)/Math.max(y1-y0,1));
+  const tx=x=>pad+(x-x0)*s+((W-2*pad)-(x1-x0)*s)/2, ty=y=>H-pad-(y-y0)*s-((H-2*pad)-(y1-y0)*s)/2;
+  let svg='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+  if(pts.length){const pq=q.slice(0,pts.length).map(([x,y])=>tx(x).toFixed(1)+","+ty(y).toFixed(1)).join(" ");
+    svg+='<polygon points="'+pq+'" fill="#2f6b3a33" stroke="'+(poly.length?"#2f6b3a":"#6b7363")+'" stroke-width="3" stroke-dasharray="'+(poly.length?"":"8 6")+'"/>'}
+  peers.forEach((p,i)=>{const [x,y]=q[pts.length+i];svg+='<circle cx="'+tx(x)+'" cy="'+ty(y)+'" r="9" fill="'+ZCOL[p.zone]+'" stroke="#fff" stroke-width="3"/><text x="'+(tx(x)+13)+'" y="'+(ty(y)+5)+'" font-size="20" fill="#1f2a1c">'+esc(p.label)+'</text>'});
+  const sc=niceScale(1/s*150);svg+='<line x1="'+(W-pad-sc[0]*s)+'" y1="'+(H-12)+'" x2="'+(W-pad)+'" y2="'+(H-12)+'" stroke="#1f2a1c" stroke-width="3"/><text x="'+(W-pad)+'" y="'+(H-18)+'" text-anchor="end" font-size="18" fill="#1f2a1c">'+sc[1]+'</text>';
+  w.innerHTML=svg+"</svg>"}
+function niceScale(m){const p=Math.pow(10,Math.floor(Math.log10(m)));const v=[1,2,5,10].map(k=>k*p).filter(v=>v<=m).pop()||p;return[v,v>=1000?(v/1000)+" km":v+" m"]}
+
+// ---- Leaflet (only when the phone also has Internet) ----
+function loadLeaflet(){return new Promise((res,rej)=>{
+  const css=document.createElement("link");css.rel="stylesheet";css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(css);
+  const s=document.createElement("script");s.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+  const t=setTimeout(()=>rej(new Error("timeout")),5000);
+  s.onload=()=>{clearTimeout(t);window.L?res(window.L):rej(new Error("no L"))};s.onerror=()=>{clearTimeout(t);rej(new Error("offline"))};
+  document.head.appendChild(s)})}
+function initMap(L){
+  $("map").hidden=false;$("svgwrap").hidden=true;
+  map=L.map("map");
+  const osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"});
+  const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri"});
+  sat.addTo(map);L.control.layers({"Photo aérienne":sat,"Plan":osm}).addTo(map);
+  layers.poly=L.polygon([],{color:"#2f6b3a",weight:3}).addTo(map);
+  layers.cur=L.polygon([],{color:"#6b7363",weight:2,dashArray:"6 6",fill:false}).addTo(map);
+  layers.peers=L.layerGroup().addTo(map);
+  map.on("click",e=>{if(!drawMode)return;if(poly.length>=MAXPTS)return;note="";
+    poly=poly.concat([[Math.round(e.latlng.lat*E7),Math.round(e.latlng.lng*E7)]]);renderPoly(false);updateSendButton()});
+  if(state&&state.self.fix)map.setView([state.self.lat/E7,state.self.lon/E7],16);else map.setView([46.6,2.4],6);
+  renderPoly(true)}
+function drawLeaflet(fit){
+  const ll=p=>[p[0]/E7,p[1]/E7];
+  layers.poly.setLatLngs(poly.map(ll));layers.cur.setLatLngs((curFence||[]).map(ll));
+  layers.peers.clearLayers();for(const p of peerPositions())
+    leaflet.circleMarker([p.lat/E7,p.lon/E7],{radius:7,color:"#fff",weight:2,fillColor:ZCOL[p.zone],fillOpacity:1}).bindTooltip(p.label).addTo(layers.peers);
+  if(fit){const b=poly.length?poly:(curFence||[]);if(b.length)map.fitBounds(b.map(ll),{padding:[20,20]})}}
+
+function setTab(draw){drawMode=draw;$("tabfile").setAttribute("aria-pressed",!draw);$("tabdraw").setAttribute("aria-pressed",draw);
+  $("filepane").hidden=draw;$("drawpane").hidden=!draw;
+  if(draw&&!map)$("drawhint").textContent="Le dessin nécessite Internet sur le téléphone (fond de carte). Sans connexion, utilisez un fichier GeoJSON.";}
+$("tabfile").onclick=()=>setTab(false);$("tabdraw").onclick=()=>setTab(true);
+$("undo").onclick=()=>{poly=poly.slice(0,-1);renderPoly(false);updateSendButton()};
+$("clear").onclick=()=>{poly=[];note="";renderPoly(false);updateSendButton()};
+$("usecur").onclick=()=>{if(curFence&&curFence.length){note="";setPoly(curFence.slice(),true)}};
+
+// ---- collars ----
+let curFence=null;
+function rowState(n){
+  const job=state.job;const jm=job.members.find(m=>m.id===n.id);
+  if(jm&&(job.active||job.v)){
+    if(jm.s==="ok")return["s-ok","Polygone reçu"];
+    if(jm.s==="failed")return["s-bad","Échec de l'envoi"];
+    if(jm.s==="partial")return["s-warn","Incomplet ("+jm.miss+" morceau"+(jm.miss>1?"x":"")+" manquant"+(jm.miss>1?"s":"")+"), renvoi…"];
+    return job.active?["s-info","Envoi en cours"+(job.round?" (tentative "+(job.round+1)+")":"")]:["s-bad","Pas de réponse"]}
+  const f=state.self.fence,st=n.st;
+  if(!st)return["","Pas de réponse"];
+  if(f.v&&st.v===f.v&&st.t===f.t)return["s-ok","À jour (v"+st.v+")"];
+  if(!st.v)return["","Sans parcelle"];
+  return["","Troupeau "+st.t+", autre version"]}
+
+function renderNodes(){
+  const s=state.self;
+  const rows=[{id:s.id,name:s.name,short:s.short,heard:0,snr:null,self:true,st:{zone:s.zone,dist:s.dist,v:s.fence.v,t:s.fence.t,bat:s.bat,sats:s.sats}}].concat(state.nodes);
+  // Herd members that did not answer still get a row, so they can be unchecked.
+  const known=new Set(rows.map(r=>r.id));
+  for(const id of s.fence.members.concat(state.job.members.map(m=>m.id)))if(!known.has(id)){known.add(id);rows.push({id,name:"membre du troupeau, non entendu",heard:-1})}
+  if(!selInit){selInit=true;const f=s.fence;
+    if(f.n)f.members.forEach(m=>selected.add(m));
+    else{selected.add(s.id);state.nodes.filter(n=>n.st).forEach(n=>selected.add(n.id))}}
+  $("nodes").innerHTML=rows.map(n=>{
+    const [cls,label]=rowState(n);const st=n.st;
+    const info=st&&st.zone!=null?(ZONES[st.zone]+(st.zone>=2?" "+st.dist+" m":"")+(st.bat>=0?" · 🔋"+st.bat+" %":"")):"";
+    return '<tr class="'+(n.self?"self":"")+'"><td><input type="checkbox" data-id="'+n.id+'" '+(selected.has(n.id)?"checked":"")+'></td>'+
+      '<td><div class="id">'+esc(n.id)+(n.self?' <span class="mut">(ce collier)</span>':"")+'</div><div class="mut">'+esc(n.name||"")+'</div></td>'+
+      '<td class="hide mut">'+(n.self?"—":(n.snr!=null?n.snr+" dB":"")+(n.hops>0?" · "+n.hops+" saut"+(n.hops>1?"s":""):""))+'</td>'+
+      '<td class="mut">'+(n.self?"maintenant":(st&&st.age!=null?ago(st.age):ago(n.heard)))+'<br>'+esc(info)+'</td>'+
+      '<td class="'+cls+'"><span class="dot"></span>'+esc(label)+'</td></tr>'}).join("");
+  $("nodes").querySelectorAll("input[type=checkbox]").forEach(cb=>cb.onchange=()=>{cb.checked?selected.add(cb.dataset.id):selected.delete(cb.dataset.id);updateSendButton()});
+  updateSendButton()}
+
+function renderHerdCheck(){
+  const f=state.self.fence,el=$("herdcheck");
+  if(!f.n){el.innerHTML='<div class="banner warn">Ce collier n\'a pas encore de troupeau. Cochez les colliers à intégrer.</div>';return}
+  const heard=new Set(state.nodes.filter(n=>n.st&&n.st.t===f.t).map(n=>n.id));heard.add(state.self.id);
+  const missing=f.members.filter(m=>!heard.has(m));
+  const present=f.n-missing.length;
+  el.innerHTML=missing.length
+    ?'<div class="banner warn"><b>'+present+' collier'+(present>1?"s":"")+' sur '+f.n+'</b> du troupeau '+f.t+' répondent. Manquant'+(missing.length>1?"s":"")+' : '+missing.map(esc).join(", ")+'</div>'
+    :'<div class="banner ok">Les <b>'+f.n+' colliers</b> du troupeau '+f.t+' répondent.</div>'}
+
+function renderSelf(){
+  const s=state.self,f=s.fence;
+  $("selfline").textContent=s.id+(s.name?" · "+s.name:"");
+  const kv=(k,v)=>'<div class="kv"><b>'+k+'</b><span>'+esc(v)+'</span></div>';
+  $("selfgrid").innerHTML=kv("Batterie",s.bat>=0?s.bat+" %":"—")+kv("GPS",s.fix?"OK · "+s.sats+" satellites":"pas de position")+
+    kv("Zone",ZONES[s.zone]+(s.zone>=2?" · "+s.dist+" m":""))+kv("Troupeau",f.n?f.t+" · "+f.n+" colliers":"aucun")+
+    kv("Version du polygone",f.v?String(f.v):"—")+kv("Bordure",f.n?f.border+" m":"—");
+  if(!$("troupeau").value)$("troupeau").value=f.t||Math.floor(Math.random()*9000)+1000;
+  if(f.n&&!$("border").dataset.init){$("border").dataset.init=1;$("border").value=f.border;$("interval").value=Math.max(1,Math.round(f.interval/60));$("buzzer").checked=!!f.buzzer}}
+
+function updateSendButton(){
+  $("selcount").textContent=selected.size+" collier"+(selected.size>1?"s":"")+" coché"+(selected.size>1?"s":"");
+  $("send").disabled=!state||state.job.active||poly.length<3||!selected.size}
+
+async function refresh(){
+  try{state=await api("/api/state");
+    renderSelf();renderHerdCheck();renderNodes();if(!poly.length||map)renderPoly(false);
+    if(state.job.active)$("sendmsg").textContent="Envoi de la version "+state.job.v+" en cours…";
+    else if(state.job.v){const ms=state.job.members,ok=ms.filter(m=>m.s==="ok").length;$("sendmsg").innerHTML=ok===ms.length?'<span style="color:var(--ok);font-weight:600">'+ok+"/"+ms.length+" colliers ont reçu le polygone.</span>":'<span class="err">'+ok+"/"+ms.length+" colliers ont reçu le polygone.</span>"}
+  }catch(e){$("selfline").textContent="Collier injoignable — vérifiez la connexion Wi-Fi."}}
+
+$("discover").onclick=async()=>{$("discover").disabled=true;try{await api("/api/discover",{method:"POST"})}catch(e){}setTimeout(()=>$("discover").disabled=false,8000)};
+$("selall").onclick=()=>{selected.add(state.self.id);state.nodes.forEach(n=>selected.add(n.id));renderNodes()};
+$("selnone").onclick=()=>{selected.clear();renderNodes()};
+$("send").onclick=async()=>{
+  const t=parseInt($("troupeau").value,10),b=parseInt($("border").value,10),iv=parseInt($("interval").value,10)*60;
+  if(!(t>0)){$("sendmsg").innerHTML='<span class="err">Numéro de troupeau invalide.</span>';return}
+  const body=["troupeau="+t,"border="+b,"interval="+iv,"buzzer="+($("buzzer").checked?1:0),
+    "members="+[...selected].join(","),"points="+poly.map(p=>p[0]+","+p[1]).join(";")].join("\n");
+  $("send").disabled=true;$("sendmsg").textContent="Envoi…";
+  try{const r=await api("/api/send",{method:"POST",headers:{"Content-Type":"text/plain"},body});$("sendmsg").textContent="Envoi de la version "+r.v+" en cours…";loadCurrentFence()}
+  catch(e){$("sendmsg").innerHTML='<span class="err">'+esc(e.message)+'</span>';updateSendButton()}};
+
+async function loadCurrentFence(){try{const j=await api("/api/fence");curFence=j.pts.length?j.pts:null;renderPoly(!poly.length)}catch(e){}}
+
+(async()=>{
+  await refresh();await loadCurrentFence();
+  api("/api/discover",{method:"POST"}).catch(()=>{});
+  setInterval(refresh,2000);
+  try{leaflet=await loadLeaflet();initMap(leaflet);$("drawhint").textContent="Touchez la carte pour placer les sommets dans l'ordre."}catch(e){drawSvg()}
+})();
+</script>
+</body>
+</html>

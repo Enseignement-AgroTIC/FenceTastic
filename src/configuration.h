@@ -542,6 +542,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // Allow code that needs internet to just check HAS_NETWORKING rather than HAS_WIFI || HAS_ETHERNET
 #define HAS_NETWORKING (HAS_WIFI || HAS_ETHERNET)
 
+// Virtual-fence collar module: only built by the cloture-* environments.
+#ifndef MESHTASTIC_EXCLUDE_CLOTURE
+#define MESHTASTIC_EXCLUDE_CLOTURE 1
+#endif
+
 // // Turn off Bluetooth
 #ifdef MESHTASTIC_EXCLUDE_BLUETOOTH
 #undef HAS_BLUETOOTH

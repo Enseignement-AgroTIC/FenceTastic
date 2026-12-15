@@ -35,6 +35,9 @@
 #include "mesh/generated/meshtastic/config.pb.h"
 #include "meshUtils.h"
 #include "modules/Modules.h"
+#if !MESHTASTIC_EXCLUDE_CLOTURE
+#include "modules/cloture/ClotureModule.h"
+#endif
 #include "sleep.h"
 #include "target_specific.h"
 #include <memory>
@@ -722,6 +725,9 @@ void setup()
     // We do this as early as possible because this loads preferences from flash
     // but we need to do this after main cpu init (esp32setup), because we need the random seed set
     nodeDB = new NodeDB;
+#if !MESHTASTIC_EXCLUDE_CLOTURE
+    clotureEarlyBoot();
+#endif
 
     // Initialize transmit history to persist broadcast throttle timers across reboots
     TransmitHistory::getInstance()->loadFromDisk();
