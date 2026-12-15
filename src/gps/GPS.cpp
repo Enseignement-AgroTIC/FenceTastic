@@ -20,6 +20,9 @@
 #include "GPSUpdateScheduling.h"
 #include "cas.h"
 #include "ubx.h"
+// FenceTastic
+#include "../virtual_fence/Geofence.h"
+#include "../virtual_fence/Lambert93.h"
 
 #ifdef ARCH_PORTDUINO
 #include "PortduinoGlue.h"
@@ -55,6 +58,21 @@ HardwareSerial *GPS::_serial_gps = nullptr;
 std::unique_ptr<GPS> gps = nullptr;
 
 static GPSUpdateScheduling scheduling;
+
+// ==================== FENCETASTIC ====================
+
+// Distance d'avertissement : 10 mètres
+// Confirmation de sortie : 3 fixes
+// Confirmation de retour : 2 fixes
+static FenceMonitor fenceMonitor(10.0, 3, 2);
+
+// Parcelle expérimentale
+static Polygon fencePolygon;
+
+// Dernier timestamp GNSS traité
+static uint32_t lastFenceFix = 0;
+
+// =====================================================
 
 /// Multiple GPS instances might use the same serial port (in sequence), but we can
 /// only init that port once.
@@ -1153,6 +1171,74 @@ int32_t GPS::runOnce()
         // 2. Got a lock for the first time, or 3. Got a lock after turning back on
         bool gotLoc = lookForLocation();
         if (gotLoc) {
+            // ==================== FENCETASTIC ====================
+
+if (p.timestamp != 0 && p.timestamp != lastFenceFix) {
+
+    lastFenceFix = p.timestamp;
+
+    // Conversion des coordonnées Meshtastic
+    double latitude = p.latitude_i * 1e-7;
+    double longitude = p.longitude_i * 1e-7;
+
+    // Conversion Lambert 93
+    PointL93 position = wgs84ToL93(latitude, longitude);
+
+    // Création de la parcelle au premier fix
+    if (!fencePolygon.valid()) {
+
+        double x = position.x;
+        double y = position.y;
+
+        fencePolygon.pts = {
+            {x - 30.0, y - 30.0},
+            {x + 30.0, y - 30.0},
+            {x + 30.0, y + 30.0},
+            {x - 30.0, y + 30.0}
+        };
+
+        fencePolygon.version = 1;
+
+        LOG_INFO("[FenceTastic] Parcelle initialisee");
+    }
+
+    // Calcul de la distance
+    double distance = distanceToBorder(
+        fencePolygon, position
+    );
+
+    // Mise a jour de l'etat
+    FenceState etat = fenceMonitor.update(
+        fencePolygon, position
+    );
+
+    // Conversion de l'etat en texte
+    const char* etatTexte = "INCONNU";
+
+    switch (etat) {
+        case FenceState::DANS_ZONE:
+            etatTexte = "DANS_ZONE";
+            break;
+
+        case FenceState::AVERTISSEMENT:
+            etatTexte = "AVERTISSEMENT";
+            break;
+
+        case FenceState::ALERTE:
+            etatTexte = "ALERTE";
+            break;
+
+        default:
+            break;
+    }
+
+    LOG_INFO(
+        "[FenceTastic] Lat=%.7f Lon=%.7f Distance=%.2f m Etat=%s",
+        latitude, longitude, distance, etatTexte
+    );
+}
+
+// ================= FIN FENCETASTIC ===================
 #ifdef GPS_DEBUG
             if (!hasValidLocation) { // declare that we have location ASAP
                 LOG_DEBUG("hasValidLocation RISING EDGE");
