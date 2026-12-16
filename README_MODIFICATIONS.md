@@ -57,6 +57,7 @@ Les points d'accroche dans le code d'origine sont volontairement réduits, pour 
 | `src/configuration.h` | `MESHTASTIC_EXCLUDE_CLOTURE` vaut 1 par défaut | Le module n'est compilé que dans l'environnement du collier |
 | `src/main.cpp` | Appel de `clotureEarlyBoot()` juste après la création de `NodeDB` | Lire l'interrupteur et couper le Bluetooth avant son démarrage |
 | `src/modules/Modules.cpp` | Création de `ClotureModule` | Enregistrer le module |
+| `src/main.cpp`, `src/detect/ScanI2CTwoWire.cpp` | Bus I2C et recherche de capteurs ignorés si `I2C_PINS_REUSED` est défini | L'interrupteur fermé bloque la ligne SCL et ralentissait le démarrage |
 | `src/sleep.cpp` | Processeur maintenu à 240 MHz en mode point d'accès | Meshtastic signale un Wi-Fi instable en dessous, et son exception ne couvrait pas ce mode |
 | `variants/esp32s3/heltec_wireless_tracker_v2/platformio.ini` | Ajout de l'environnement `cloture-tracker-v2` | Voir ci-dessous |
 | `variants/esp32/esp32-common.ini` | Options LTO désactivées | Compiler sous Windows. Concerne toutes les cartes basées sur ce fichier |
@@ -78,7 +79,7 @@ Il reprend celui du Heltec Wireless Tracker V2, avec ces différences :
 | `CLOTURE_CONFIG_PIN=17` | Interrupteur de paramétrage |
 | `CLOTURE_BUZZER_PIN=6` | Buzzer |
 | `MESHTASTIC_EXCLUDE_WEBSERVER=1` | Retire le serveur web de Meshtastic, remplacé par la page de la clôture |
-| `MESHTASTIC_EXCLUDE_I2C=1` | Désactive l'I2C, dont les broches (GPIO 6 et 17) servent au buzzer et à l'interrupteur |
+| `I2C_PINS_REUSED=1` | N'ouvre pas le bus I2C et ne cherche aucun capteur, car ses broches (GPIO 6 et 17) servent au buzzer et à l'interrupteur. Ne pas utiliser `MESHTASTIC_EXCLUDE_I2C`, qui empêche la compilation et désactive l'écran |
 | `MESHTASTIC_EXCLUDE_ACCELEROMETER=1`<br>`MESHTASTIC_EXCLUDE_MAGNETOMETER=1` | Retire les capteurs de mouvement |
 | Liste `lib_deps` réduite | Retire les bibliothèques de capteurs I2C externes et de codec audio |
 
@@ -146,6 +147,6 @@ Sur GitHub, la compilation démarre à chaque push sur `develop_basile_v2` qui t
 ## Problèmes connus
 
 1. **Clé du canal publique.** Elle est en clair dans `userPrefs.jsonc`, dans l'historique Git et dans les binaires publiés, alors que le dépôt est public. Qui la connaît peut lire les positions et envoyer une fausse parcelle. Avant une utilisation réelle, il faut une nouvelle clé hors du dépôt et un autre mot de passe Wi-Fi (`CLOTURE_AP_PASSWORD`).
-2. **Pas d'I2C.** GPIO 6 et 17 sont les broches I2C de la carte, utilisées ici par le buzzer et l'interrupteur. L'I2C est donc désactivé (`MESHTASTIC_EXCLUDE_I2C=1`) et aucun capteur I2C ne peut être utilisé.
+2. **Pas d'I2C.** GPIO 6 et 17 sont les broches I2C de la carte, utilisées ici par le buzzer et l'interrupteur. L'I2C est donc désactivé (`I2C_PINS_REUSED=1`) et aucun capteur I2C ne peut être utilisé.
 3. **Heure GPS refusée.** Lors d'un essai, le GPS donnait le 18/03/2026 au lieu de décembre. Meshtastic refuse une heure antérieure à la compilation, et sans heure valide la clôture reste sur « Pas de GPS », **sans alarme**. La cause n'est pas établie ; à revérifier dehors.
 4. **Collier retiré d'un troupeau.** Il garde son ancienne parcelle tant qu'il n'en reçoit pas une autre.

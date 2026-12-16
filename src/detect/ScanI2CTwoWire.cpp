@@ -240,6 +240,11 @@ bool detectSHT21SerialNumber(TwoWire *i2cBus, uint8_t address)
 
 void ScanI2CTwoWire::scanPort(I2CPort port, uint8_t *address, uint8_t asize)
 {
+#ifdef I2C_PINS_REUSED
+    // The I2C pins drive something else on this build: a line held low makes every address time out.
+    LOG_INFO("I2C pins reused, skip scan");
+    return;
+#endif
     concurrency::LockGuard guard((concurrency::Lock *)&lock);
 
     LOG_DEBUG("Scan for I2C devices on port %d", port);
