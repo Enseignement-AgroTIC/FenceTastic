@@ -3,7 +3,7 @@ name: Cloture - build collar firmware
 on:
   workflow_dispatch:
   push:
-    branches: [develop_basile_v2]
+    branches: [develop_basile_v2, develop_amandine_v2]
     paths:
       - "src/**"
       - "variants/esp32s3/heltec_wireless_tracker_v2/**"
