@@ -8,6 +8,7 @@
 #include "NodeDB.h"
 #include "PowerStatus.h"
 #include "gps/RTC.h"
+#include "mesh/Throttle.h"
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
@@ -93,10 +94,18 @@ void ConfigPortal::loop()
 {
     dns->processNextRequest();
     server->handleClient();
+
+    static uint32_t lastLogMs = 0;
+    if (!Throttle::isWithinTimespanMs(lastLogMs, 10 * 1000)) {
+        lastLogMs = millis();
+        LOG_INFO("Cloture: portal up, %u client(s), free heap %u (min %u), CPU %u MHz", WiFi.softAPgetStationNum(),
+                 ESP.getFreeHeap(), ESP.getMinFreeHeap(), getCpuFrequencyMhz());
+    }
 }
 
 void ConfigPortal::handleRoot()
 {
+    LOG_INFO("Cloture: page requested");
     server->sendHeader("Content-Encoding", "gzip");
     server->sendHeader("Cache-Control", "no-store");
     server->send_P(200, "text/html; charset=utf-8", (const char *)CLOTURE_PAGE_GZ, CLOTURE_PAGE_GZ_LEN);
@@ -105,6 +114,7 @@ void ConfigPortal::handleRoot()
 // Phones probe a known URL to detect captive portals; answering with a redirect makes them open the page.
 void ConfigPortal::handleCaptive()
 {
+    LOG_DEBUG("Cloture: redirecting %s", server->uri().c_str());
     server->sendHeader("Location", "http://192.168.4.1/", true);
     server->send(302, "text/plain", "");
 }

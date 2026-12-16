@@ -81,7 +81,8 @@ void setCPUFast(bool on)
 {
 #if defined(ARCH_ESP32) && HAS_WIFI && !HAS_TFT
 
-    if (isWifiAvailable()) {
+    // isWifiAvailable() ignores access-point mode, used by the cloture configuration portal
+    if (isWifiAvailable() || WiFi.getMode() == WIFI_MODE_AP) {
         /*
          *
          * There's a newly introduced bug in the espressif framework where WiFi is
