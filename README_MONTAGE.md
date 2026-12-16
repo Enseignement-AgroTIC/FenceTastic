@@ -207,3 +207,5 @@ Fais cet essai complet avant d'équiper un animal. Le montage n'a pas encore ét
 - [Fiche technique Rev 1.1, mars 2026](https://resource.heltec.cn/download/Wireless_Tracker_V2/Wireless_Tracker_v2_Datasheet/Wireless%20Tracker%20v2.pdf)
 - [Schéma électronique V2.3](https://resource.heltec.cn/download/Wireless_Tracker_V2/Schematic/HTIT-Tracker-FEM_V2.3.pdf)
 - Broches du firmware : `variants/esp32s3/heltec_wireless_tracker_v2/` et `src/modules/cloture/ClotureConfig.h`
+
+test
