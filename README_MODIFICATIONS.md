@@ -78,6 +78,7 @@ Il reprend celui du Heltec Wireless Tracker V2, avec ces différences :
 | `CLOTURE_CONFIG_PIN=17` | Interrupteur de paramétrage |
 | `CLOTURE_BUZZER_PIN=6` | Buzzer |
 | `MESHTASTIC_EXCLUDE_WEBSERVER=1` | Retire le serveur web de Meshtastic, remplacé par la page de la clôture |
+| `MESHTASTIC_EXCLUDE_I2C=1` | Désactive l'I2C, dont les broches (GPIO 6 et 17) servent au buzzer et à l'interrupteur |
 | `MESHTASTIC_EXCLUDE_ACCELEROMETER=1`<br>`MESHTASTIC_EXCLUDE_MAGNETOMETER=1` | Retire les capteurs de mouvement |
 | Liste `lib_deps` réduite | Retire les bibliothèques de capteurs I2C externes et de codec audio |
 
@@ -88,7 +89,7 @@ Les bibliothèques sont retirées parce que leurs chemins font dépasser à la c
 | Réglage | Valeur |
 |---|---|
 | Région radio | `EU_868` |
-| Canal 0 | `cloture-mobilab`, avec une clé privée |
+| Canal 0 | `cloture` (11 caractères maximum), avec une clé privée |
 | GPS | Activé, une position toutes les 30 s |
 | Position « intelligente » Meshtastic | Désactivée |
 | Position et télémétrie Meshtastic | Toutes les heures |
@@ -145,6 +146,6 @@ Sur GitHub, la compilation démarre à chaque push sur `develop_basile_v2` qui t
 ## Problèmes connus
 
 1. **Clé du canal publique.** Elle est en clair dans `userPrefs.jsonc`, dans l'historique Git et dans les binaires publiés, alors que le dépôt est public. Qui la connaît peut lire les positions et envoyer une fausse parcelle. Avant une utilisation réelle, il faut une nouvelle clé hors du dépôt et un autre mot de passe Wi-Fi (`CLOTURE_AP_PASSWORD`).
-2. **Broches partagées avec l'I2C.** Meshtastic déclare GPIO 6 comme `SDA` et GPIO 17 comme `SCL`, et cherche des capteurs sur ces broches au démarrage. Le buzzer peut donc émettre des bruits parasites, et le démarrage en mode paramétrage peut être ralenti. Aucun capteur I2C ne peut être branché sur ces broches.
+2. **Pas d'I2C.** GPIO 6 et 17 sont les broches I2C de la carte, utilisées ici par le buzzer et l'interrupteur. L'I2C est donc désactivé (`MESHTASTIC_EXCLUDE_I2C=1`) et aucun capteur I2C ne peut être utilisé.
 3. **Heure GPS refusée.** Lors d'un essai, le GPS donnait le 18/03/2026 au lieu de décembre. Meshtastic refuse une heure antérieure à la compilation, et sans heure valide la clôture reste sur « Pas de GPS », **sans alarme**. La cause n'est pas établie ; à revérifier dehors.
 4. **Collier retiré d'un troupeau.** Il garde son ancienne parcelle tant qu'il n'en reçoit pas une autre.
