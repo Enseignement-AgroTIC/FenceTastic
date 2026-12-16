@@ -138,7 +138,7 @@ void ConfigPortal::handleState()
     const FenceConfig &f = mod.fence();
     String o;
     o.reserve(1400);
-    char b[200];
+    char b[224];
 
     o += "{\"self\":{\"id\":";
     jsonNodeId(o, self);
@@ -193,9 +193,9 @@ void ConfigPortal::handleState()
             const Status &s = ps->status;
             snprintf(b, sizeof(b),
                      ",\"st\":{\"t\":%u,\"v\":%u,\"n\":%u,\"zone\":%u,\"dist\":%d,\"bat\":%d,\"sats\":%u,\"lat\":%d,\"lon\":%d,"
-                     "\"age\":%lu,\"cfg\":%s,\"alarm\":%s}",
+                     "\"pt\":%u,\"age\":%lu,\"cfg\":%s,\"alarm\":%s}",
                      s.troupeauId, s.polyVersion, s.numberColar, (unsigned)s.zone, s.distM,
-                     s.batteryPct == 0xFF ? -1 : s.batteryPct, s.sats, s.latI, s.lonI,
+                     s.batteryPct == 0xFF ? -1 : s.batteryPct, s.sats, s.latI, s.lonI, s.time,
                      (unsigned long)((millis() - ps->rxMs) / 1000), (s.flags & STATUS_FLAG_CONFIG) ? "true" : "false",
                      (s.flags & STATUS_FLAG_ALARM) ? "true" : "false");
             o += b;

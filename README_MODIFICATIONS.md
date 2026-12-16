@@ -15,7 +15,7 @@ Pour le câblage et la mise en service, voir [README_MONTAGE.md](README_MONTAGE.
 
 - **Surveillance de zone.** Le collier compare sa position GPS à un polygone enregistré et en déduit son état : dedans, bordure, dehors, pas de GPS ou pas de parcelle.
 - **Alarme sonore** en bordure et à l'extérieur.
-- **Page de paramétrage en Wi-Fi**, servie par le collier : choix des colliers, import de la parcelle (GeoJSON) ou dessin sur une carte, réglages, suivi de l'envoi.
+- **Page de paramétrage en Wi-Fi**, servie par le collier : choix des colliers, distance et mode (GPIO 17) des colliers voisins, saisie des coordonnées de la parcelle (WGS84 ou Lambert 93) ou dessin sur une carte, réglages, suivi de l'envoi.
 - **Diffusion de la parcelle par LoRa** à tous les colliers du troupeau, avec accusés de réception et renvois.
 - **Message de statut périodique** : position, zone, distance au bord, batterie, satellites.
 - **Écran dédié** sur l'afficheur du collier.
@@ -66,7 +66,7 @@ Les points d'accroche dans le code d'origine sont volontairement réduits, pour 
 
 `README.md` et `.vscode/extensions.json` diffèrent aussi de l'original, sans effet sur le firmware.
 
-L'ancien prototype `src/virtual_fence/` (géorepérage et conversion Lambert 93) a été supprimé et remplacé par ce module. La page attend désormais des coordonnées **WGS84**.
+L'ancien prototype `src/virtual_fence/` (géorepérage et conversion Lambert 93) a été supprimé et remplacé par ce module. La page accepte des coordonnées **WGS84** ou **Lambert 93** ; elle les convertit en WGS84 avant l'envoi au collier.
 
 ### Environnement `cloture-tracker-v2`
 

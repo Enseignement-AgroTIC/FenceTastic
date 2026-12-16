@@ -181,7 +181,7 @@ Pour une mise à jour, saute l'étape 3.
    - Réseau : `Colar-XXXX`, affiché à l'écran
    - Mot de passe : `cloture-mobilab`
    - Page : **http://192.168.4.1** (sans `https`). Coupe les données mobiles si elle ne s'ouvre pas.
-4. **Parcelle.** Coche les colliers, importe un fichier GeoJSON en **WGS84**, règle la bordure, puis **Envoyer**. Les autres colliers émettent deux bips courts quand ils ont reçu la parcelle.
+4. **Parcelle.** Coche les colliers, choisis le format (**WGS84** ou **Lambert 93**), saisis les points dans l'ordre du contour (4 lignes, plus avec « Ajouter un point »), règle la bordure, puis **Envoyer**. Les autres colliers émettent deux bips courts quand ils ont reçu la parcelle.
 5. **Retour en mode normal.** Rouvre l'interrupteur. Ne l'oublie pas : le Wi-Fi vide la batterie et coupe le Bluetooth.
 6. **Essai de l'alarme.** Franchis la limite à pied : 1 bip toutes les 10 s en bordure, 3 bips toutes les 5 s dehors. Le changement peut prendre environ une minute.
 

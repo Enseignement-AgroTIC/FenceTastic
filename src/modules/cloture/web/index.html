@@ -47,7 +47,26 @@ label.field input{font:inherit;color:var(--ink);padding:8px 10px;border:1px soli
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin-top:8px}
 .err{color:var(--bad);font-weight:600}
 .hint{font-size:12px;color:var(--mut);margin-top:6px}
-@media(max-width:560px){td.hide,th.hide{display:none}}
+.tag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;background:var(--acc2);white-space:nowrap}
+.tag.cfg{background:#e3edf8;color:var(--info)}
+select{font:inherit;color:var(--ink);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%}
+.pt{display:grid;grid-template-columns:26px 1fr 1fr 40px;gap:8px;align-items:center;margin-top:8px}
+.pt input{font:inherit;color:var(--ink);padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:100%;min-width:0}
+.pt input.bad{border-color:var(--bad);background:#fbe7e5}
+.pt button{padding:8px 0}
+.pt.head{font-size:12px;color:var(--mut);margin-top:12px}
+.pt .num{text-align:center;color:var(--mut);font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:640px){
+thead{display:none}
+#nodes tr{display:grid;grid-template-columns:32px 1fr 1fr;gap:6px 10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+#nodes td{border:0;padding:0;background:none}
+#nodes td.hide{display:none}
+#nodes td.id1{grid-column:2/4}
+#nodes td[data-l]{grid-column:span 1}
+#nodes td.c2{grid-column:2}
+#nodes td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--mut);font-weight:400}
+}
 </style>
 </head>
 <body>
@@ -65,7 +84,7 @@ label.field input{font:inherit;color:var(--ink);padding:8px 10px;border:1px soli
     <h2><span class="n">1</span>Colliers du réseau</h2>
     <div id="herdcheck"></div>
     <table>
-      <thead><tr><th></th><th>Collier</th><th class="hide">Signal</th><th>Dernière info</th><th>État</th></tr></thead>
+      <thead><tr><th></th><th>Collier</th><th>Distance</th><th>Mode (GPIO 17)</th><th class="hide">Signal</th><th>Dernière info</th><th>État</th></tr></thead>
       <tbody id="nodes"></tbody>
     </table>
     <div class="row">
@@ -74,6 +93,7 @@ label.field input{font:inherit;color:var(--ink);padding:8px 10px;border:1px soli
       <button id="selnone">Tout décocher</button>
       <span class="mut" id="selcount"></span>
     </div>
+    <div class="hint">Distance à vol d'oiseau entre ce collier et l'autre. Mode : « Paramétrage » = interrupteur fermé (GPIO 17 relié à GND), « Normal » = interrupteur ouvert, d'après le dernier message reçu.</div>
     <div class="legend">
       <span class="s-ok"><span class="dot"></span>polygone reçu / à jour</span>
       <span class="s-info"><span class="dot"></span>envoi en cours</span>
@@ -86,24 +106,31 @@ label.field input{font:inherit;color:var(--ink);padding:8px 10px;border:1px soli
   <section>
     <h2><span class="n">2</span>Parcelle</h2>
     <div class="tabs">
-      <button id="tabfile" aria-pressed="true">Fichier GeoJSON</button>
+      <button id="tabform" aria-pressed="true">Saisir les coordonnées</button>
       <button id="tabdraw" aria-pressed="false">Dessiner sur la carte</button>
     </div>
-    <div id="filepane">
-      <input type="file" id="file" accept=".geojson,.json,application/geo+json,application/json">
-      <div class="hint">Polygone en WGS84 (EPSG:4326), par exemple exporté depuis QGIS. Seul le contour extérieur du premier polygone est utilisé.</div>
+    <div id="formpane">
+      <label class="field">Format des coordonnées<select id="crs">
+        <option value="wgs">WGS84 (EPSG:4326) : latitude / longitude en degrés décimaux</option>
+        <option value="l93">Lambert 93 (EPSG:2154) : X / Y en mètres</option>
+      </select></label>
+      <div class="hint" id="crshint"></div>
+      <div class="pt head"><span></span><span id="ha"></span><span id="hb"></span><span></span></div>
+      <div id="pts"></div>
+      <div class="hint">Saisissez les points dans l'ordre, en faisant le tour de la parcelle. Le contour se ferme tout seul ; les lignes vides sont ignorées.</div>
     </div>
     <div id="drawpane" hidden>
       <div class="hint" id="drawhint">Touchez la carte pour placer les sommets dans l'ordre.</div>
-      <div class="row" style="margin:6px 0 8px">
-        <button id="undo">Annuler le dernier point</button>
-        <button id="clear">Effacer</button>
-        <button id="usecur">Reprendre la parcelle actuelle</button>
-      </div>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <button id="addpt">+ Ajouter un point</button>
+      <button id="undo" hidden>Annuler le dernier point</button>
+      <button id="clear">Effacer</button>
+      <button id="usecur">Reprendre la parcelle actuelle</button>
     </div>
     <div id="map" hidden></div>
     <div id="svgwrap"></div>
-    <div class="row mut" id="polyinfo">Aucun polygone chargé.</div>
+    <div class="row mut" id="polyinfo">Aucun point saisi.</div>
     <div id="polyerr" class="err"></div>
   </section>
 
@@ -128,7 +155,7 @@ label.field input{font:inherit;color:var(--ink);padding:8px 10px;border:1px soli
 const $=id=>document.getElementById(id);
 const E7=1e7, MAXPTS=250;
 const ZONES=["pas de parcelle","pas de GPS","dedans","bordure","dehors"];
-let note="", state=null, poly=[], selected=new Set(), selInit=false, leaflet=null, map=null, layers={}, drawMode=false;
+let formErr="", state=null, poly=[], selected=new Set(), selInit=false, leaflet=null, map=null, layers={}, drawMode=false;
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function ago(s){if(s<0||s==null)return"—";if(s<60)return s+" s";if(s<3600)return Math.round(s/60)+" min";return Math.round(s/3600)+" h"}
@@ -142,46 +169,75 @@ function proj(pts){const la0=pts[0][0]/E7,lo0=pts[0][1]/E7,k=Math.cos(la0*Math.P
 function areaPerim(pts){if(pts.length<3)return[0,0];const q=proj(pts);let a=0,per=0;
   for(let i=0,j=q.length-1;i<q.length;j=i++){a+=q[j][0]*q[i][1]-q[i][0]*q[j][1];per+=Math.hypot(q[i][0]-q[j][0],q[i][1]-q[j][1])}
   return[Math.abs(a/2),per]}
-function simplify(pts,max){ // Douglas-Peucker on a closed ring, tolerance grows until it fits
-  if(pts.length<=max)return pts;const q=proj(pts);let tol=0.5,out=pts;
-  function dp(a,b,keep){let m=-1,dm=0;const ax=q[a][0],ay=q[a][1],bx=q[b][0],by=q[b][1],dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;
-    for(let i=a+1;i<b;i++){let t=L?((q[i][0]-ax)*dx+(q[i][1]-ay)*dy)/L:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(q[i][0]-ax-t*dx,q[i][1]-ay-t*dy);if(d>dm){dm=d;m=i}}
-    if(dm>tol){keep[m]=1;dp(a,m,keep);dp(m,b,keep)}}
-  while(out.length>max&&tol<1e5){const keep=new Uint8Array(q.length);const mid=Math.floor(q.length/2);keep[0]=keep[mid]=keep[q.length-1]=1;
-    dp(0,mid,keep);dp(mid,q.length-1,keep);out=pts.filter((_,i)=>keep[i]);tol*=1.6}
-  return out}
+// True when two non-adjacent sides cross: points typed out of order would give a wrong fence.
+function selfCrossing(pts){const n=pts.length;if(n<4)return false;const q=proj(pts);
+  const o=(a,b,c)=>Math.sign((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));
+  for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){if(i===0&&j===n-1)continue;
+    const a=q[i],b=q[i+1],c=q[j],d=q[(j+1)%n];
+    if(o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0)return true}
+  return false}
 
-// ---- GeoJSON ----
-function ringsFrom(g){if(!g)return[];switch(g.type){
-  case"FeatureCollection":return g.features.flatMap(f=>ringsFrom(f));
-  case"Feature":return ringsFrom(g.geometry);
-  case"GeometryCollection":return g.geometries.flatMap(ringsFrom);
-  case"Polygon":return g.coordinates.length?[g.coordinates[0]]:[];
-  case"MultiPolygon":return g.coordinates.map(p=>p[0]).filter(Boolean);
-  default:return[]}}
-function loadGeoJSON(text){
-  let g;try{g=JSON.parse(text)}catch(e){throw new Error("Fichier illisible : ce n'est pas du JSON valide.")}
-  const rings=ringsFrom(g);if(!rings.length)throw new Error("Aucun polygone trouvé dans le fichier.");
-  if(rings.length>1)note="Le fichier contient "+rings.length+" polygones : seul le premier est utilisé.";
-  let r=rings[0];
-  if(r.some(c=>!Array.isArray(c)||Math.abs(c[0])>180||Math.abs(c[1])>90))
-    throw new Error("Coordonnées hors WGS84. Réexportez le fichier en EPSG:4326.");
-  let pts=r.map(c=>[Math.round(c[1]*E7),Math.round(c[0]*E7)]);
-  if(pts.length>3&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1])pts.pop();
-  if(pts.length<3)throw new Error("Le polygone a moins de 3 sommets.");
-  return pts}
+// ---- Lambert 93 (EPSG:2154, GRS80), IGN constants; RGF93 and WGS84 are treated as identical (< 1 m) ----
+const L93={n:0.7256077650532670,c:11754255.4261,xs:700000,ys:12655612.0499,e:0.0818191910428158,l0:3*Math.PI/180};
+function toL93(lat,lon){const f=lat*Math.PI/180,es=L93.e*Math.sin(f);
+  const iso=Math.log(Math.tan(Math.PI/4+f/2)*Math.pow((1-es)/(1+es),L93.e/2));
+  const r=L93.c*Math.exp(-L93.n*iso),g=L93.n*(lon*Math.PI/180-L93.l0);
+  return[L93.xs+r*Math.sin(g),L93.ys-r*Math.cos(g)]}
+function fromL93(x,y){const dx=x-L93.xs,dy=L93.ys-y,iso=-Math.log(Math.hypot(dx,dy)/L93.c)/L93.n;
+  let f=2*Math.atan(Math.exp(iso))-Math.PI/2;
+  for(let i=0;i<10;i++){const es=L93.e*Math.sin(f);f=2*Math.atan(Math.pow((1+es)/(1-es),L93.e/2)*Math.exp(iso))-Math.PI/2}
+  return[f*180/Math.PI,(L93.l0+Math.atan2(dx,dy)/L93.n)*180/Math.PI]}
 
-$("file").addEventListener("change",async ev=>{
-  const f=ev.target.files[0];if(!f)return;$("polyerr").textContent="";note="";
-  try{let pts=loadGeoJSON(await f.text());
-    if(pts.length>MAXPTS){const n=pts.length;pts=simplify(pts,MAXPTS);note=(note?note+" ":"")+"Contour simplifié de "+n+" à "+pts.length+" sommets."}
-    setPoly(pts,true)}catch(e){$("polyerr").textContent=e.message}});
+// ---- coordinate form ----
+const CRS={
+  wgs:{a:"Latitude (°)",b:"Longitude (°)",pa:"43.6170000",pb:"3.8550000",hint:"Exemple : latitude 43.6170000, longitude 3.8550000 (négative à l'ouest de Greenwich)."},
+  l93:{a:"X, est (m)",b:"Y, nord (m)",pa:"769000.00",pb:"6279900.00",hint:"France métropolitaine. Exemple : X 769000.00, Y 6279900.00."}};
+let crs="wgs";
+function num(t){t=t.replace(/\s/g,"").replace(",",".");return/^[+-]?\d+(\.\d*)?$/.test(t)?parseFloat(t):NaN}
+// Returns [latE7, lonE7], or a French error message.
+function parsePoint(a,b,sys){
+  const x=num(a),y=num(b);
+  if(!a.trim()||!b.trim())return"coordonnée manquante";
+  if(isNaN(x)||isNaN(y))return"nombre décimal attendu";
+  if(sys==="wgs"){
+    if(Math.abs(x)>90||Math.abs(y)>180)return"hors limites WGS84"+(Math.abs(x)>1000?" (coordonnées Lambert 93 ?)":"");
+    return[Math.round(x*E7),Math.round(y*E7)]}
+  if(x<0||x>1300000||y<6000000||y>7200000)return"hors limites Lambert 93"+(Math.abs(x)<=180&&Math.abs(y)<=180?" (coordonnées WGS84 ?)":x>=6000000?" (X et Y inversés ?)":"");
+  return fromL93(x,y).map(v=>Math.round(v*E7))}
+function fmtPoint(p,sys){return sys==="wgs"?[(p[0]/E7).toFixed(7),(p[1]/E7).toFixed(7)]:toL93(p[0]/E7,p[1]/E7).map(v=>v.toFixed(2))}
+function rowEls(){return[...$("pts").children]}
+function rowVals(r){return[...r.querySelectorAll("input")].map(i=>i.value)}
+function addRow(a,b){
+  const r=document.createElement("div");r.className="pt";
+  r.innerHTML='<span class="num"></span><input inputmode="text" autocomplete="off"><input inputmode="text" autocomplete="off"><button title="Supprimer ce point" aria-label="Supprimer ce point">✕</button>';
+  const [ia,ib]=r.querySelectorAll("input");ia.value=a||"";ib.value=b||"";
+  for(const i of[ia,ib]){i.oninput=()=>readForm(false);i.onchange=()=>readForm(true)}
+  r.querySelector("button").onclick=()=>{r.remove();while(rowEls().length<3)addRow();labelRows();readForm(true)};
+  $("pts").appendChild(r);return r}
+function labelRows(){const c=CRS[crs];$("ha").textContent=c.a;$("hb").textContent=c.b;$("crshint").textContent=c.hint;
+  rowEls().forEach((r,i)=>{r.firstChild.textContent=i+1;const [a,b]=r.querySelectorAll("input");
+    a.placeholder=c.pa;b.placeholder=c.pb;a.setAttribute("aria-label","Point "+(i+1)+", "+c.a);b.setAttribute("aria-label","Point "+(i+1)+", "+c.b)});
+  $("addpt").disabled=rowEls().length>=MAXPTS}
+function fillForm(){$("pts").innerHTML="";poly.forEach(p=>addRow(...fmtPoint(p,crs)));while(rowEls().length<4)addRow();labelRows()}
+function readForm(fit){
+  const out=[];let err="";
+  rowEls().forEach((r,i)=>{const [a,b]=rowVals(r),empty=!a.trim()&&!b.trim(),p=empty?null:parsePoint(a,b,crs),bad=typeof p==="string";
+    r.querySelectorAll("input").forEach(el=>el.classList.toggle("bad",bad));
+    if(bad)err=err||"Point "+(i+1)+" : "+p+".";else if(p)out.push(p)});
+  formErr=err;poly=out;renderPoly(fit);updateSendButton()}
+$("crs").onchange=()=>{const old=crs;crs=$("crs").value;
+  // Valid rows are converted; others keep their text, so picking the format after typing also works.
+  for(const r of rowEls()){const v=rowVals(r),p=parsePoint(v[0],v[1],old);
+    if(typeof p!=="string"){const f=fmtPoint(p,crs);r.querySelectorAll("input").forEach((el,i)=>el.value=f[i])}}
+  labelRows();readForm(true)};
+$("addpt").onclick=()=>{const r=addRow();labelRows();r.querySelector("input").focus()};
 
-function setPoly(pts,fit){poly=pts;renderPoly(fit);updateSendButton()}
+function setPoly(pts,fit){poly=pts;formErr="";fillForm();renderPoly(fit);updateSendButton()}
 
 function renderPoly(fit){
   const [a,p]=areaPerim(poly);
-  $("polyinfo").textContent=poly.length>=3?(poly.length+" sommets · "+(a/1e4).toFixed(2)+" ha · périmètre "+Math.round(p)+" m"+(note?" · "+note:"")):(poly.length?poly.length+" sommet(s) placé(s).":"Aucun polygone chargé.");
+  $("polyinfo").textContent=poly.length>=3?(poly.length+" sommets · "+(a/1e4).toFixed(2)+" ha · périmètre "+Math.round(p)+" m"):(poly.length?poly.length+" point(s) sur 3 minimum.":"Aucun point saisi.");
+  $("polyerr").textContent=formErr||(selfCrossing(poly)?"Les côtés de la parcelle se croisent : remettez les points dans l'ordre du contour.":"");
   if(map)drawLeaflet(fit);else drawSvg();}
 
 function peerPositions(){if(!state)return[];const out=[];
@@ -199,6 +255,7 @@ function drawSvg(){
   let svg='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
   if(pts.length){const pq=q.slice(0,pts.length).map(([x,y])=>tx(x).toFixed(1)+","+ty(y).toFixed(1)).join(" ");
     svg+='<polygon points="'+pq+'" fill="#2f6b3a33" stroke="'+(poly.length?"#2f6b3a":"#6b7363")+'" stroke-width="3" stroke-dasharray="'+(poly.length?"":"8 6")+'"/>'}
+  if(poly.length)poly.forEach((_,i)=>{const [x,y]=q[i];svg+='<circle cx="'+tx(x)+'" cy="'+ty(y)+'" r="6" fill="#2f6b3a"/>'+(poly.length<=30?'<text x="'+(tx(x)+10)+'" y="'+(ty(y)-8)+'" font-size="22" font-weight="700" fill="#2f6b3a">'+(i+1)+'</text>':"")});
   peers.forEach((p,i)=>{const [x,y]=q[pts.length+i];svg+='<circle cx="'+tx(x)+'" cy="'+ty(y)+'" r="9" fill="'+ZCOL[p.zone]+'" stroke="#fff" stroke-width="3"/><text x="'+(tx(x)+13)+'" y="'+(ty(y)+5)+'" font-size="20" fill="#1f2a1c">'+esc(p.label)+'</text>'});
   const sc=niceScale(1/s*150);svg+='<line x1="'+(W-pad-sc[0]*s)+'" y1="'+(H-12)+'" x2="'+(W-pad)+'" y2="'+(H-12)+'" stroke="#1f2a1c" stroke-width="3"/><text x="'+(W-pad)+'" y="'+(H-18)+'" text-anchor="end" font-size="18" fill="#1f2a1c">'+sc[1]+'</text>';
   w.innerHTML=svg+"</svg>"}
@@ -219,25 +276,29 @@ function initMap(L){
   sat.addTo(map);L.control.layers({"Photo aérienne":sat,"Plan":osm}).addTo(map);
   layers.poly=L.polygon([],{color:"#2f6b3a",weight:3}).addTo(map);
   layers.cur=L.polygon([],{color:"#6b7363",weight:2,dashArray:"6 6",fill:false}).addTo(map);
+  layers.vert=L.layerGroup().addTo(map);
   layers.peers=L.layerGroup().addTo(map);
-  map.on("click",e=>{if(!drawMode)return;if(poly.length>=MAXPTS)return;note="";
-    poly=poly.concat([[Math.round(e.latlng.lat*E7),Math.round(e.latlng.lng*E7)]]);renderPoly(false);updateSendButton()});
+  map.on("click",e=>{if(!drawMode)return;if(poly.length>=MAXPTS)return;
+    setPoly(poly.concat([[Math.round(e.latlng.lat*E7),Math.round(e.latlng.lng*E7)]]),false)});
   if(state&&state.self.fix)map.setView([state.self.lat/E7,state.self.lon/E7],16);else map.setView([46.6,2.4],6);
   renderPoly(true)}
 function drawLeaflet(fit){
   const ll=p=>[p[0]/E7,p[1]/E7];
   layers.poly.setLatLngs(poly.map(ll));layers.cur.setLatLngs((curFence||[]).map(ll));
+  layers.vert.clearLayers();poly.forEach((p,i)=>{const m=leaflet.circleMarker(ll(p),{radius:5,color:"#fff",weight:1,fillColor:"#2f6b3a",fillOpacity:1,interactive:false});
+    if(poly.length<=30)m.bindTooltip(String(i+1),{permanent:true,direction:"top"});m.addTo(layers.vert)});
   layers.peers.clearLayers();for(const p of peerPositions())
     leaflet.circleMarker([p.lat/E7,p.lon/E7],{radius:7,color:"#fff",weight:2,fillColor:ZCOL[p.zone],fillOpacity:1}).bindTooltip(p.label).addTo(layers.peers);
   if(fit){const b=poly.length?poly:(curFence||[]);if(b.length)map.fitBounds(b.map(ll),{padding:[20,20]})}}
 
-function setTab(draw){drawMode=draw;$("tabfile").setAttribute("aria-pressed",!draw);$("tabdraw").setAttribute("aria-pressed",draw);
-  $("filepane").hidden=draw;$("drawpane").hidden=!draw;
-  if(draw&&!map)$("drawhint").textContent="Le dessin nécessite Internet sur le téléphone (fond de carte). Sans connexion, utilisez un fichier GeoJSON.";}
-$("tabfile").onclick=()=>setTab(false);$("tabdraw").onclick=()=>setTab(true);
-$("undo").onclick=()=>{poly=poly.slice(0,-1);renderPoly(false);updateSendButton()};
-$("clear").onclick=()=>{poly=[];note="";renderPoly(false);updateSendButton()};
-$("usecur").onclick=()=>{if(curFence&&curFence.length){note="";setPoly(curFence.slice(),true)}};
+function setTab(draw){drawMode=draw;$("tabform").setAttribute("aria-pressed",!draw);$("tabdraw").setAttribute("aria-pressed",draw);
+  $("formpane").hidden=draw;$("drawpane").hidden=!draw;$("addpt").hidden=draw;$("undo").hidden=!draw;
+  if(draw&&!map)$("drawhint").textContent="Le dessin nécessite Internet sur le téléphone (fond de carte). Sans connexion, saisissez les coordonnées.";}
+$("tabform").onclick=()=>setTab(false);$("tabdraw").onclick=()=>setTab(true);
+$("undo").onclick=()=>setPoly(poly.slice(0,-1),false);
+$("clear").onclick=()=>setPoly([],false);
+$("usecur").onclick=()=>{if(curFence&&curFence.length)setPoly(curFence.slice(),true)};
+fillForm();
 
 // ---- collars ----
 let curFence=null;
@@ -254,6 +315,20 @@ function rowState(n){
   if(!st.v)return["","Sans parcelle"];
   return["","Troupeau "+st.t+", autre version"]}
 
+function fmtDist(m){return m<1000?Math.round(m)+" m":(m/1000).toFixed(m<10000?2:1).replace(".",",")+" km"}
+const OLDPOS=600; // seconds after which a position is flagged as old
+function distCell(n){
+  if(n.self)return'<span class="mut">—</span>';
+  const s=state.self,st=n.st;
+  if(!st)return'<span class="mut">inconnue</span>';
+  if(!st.lat&&!st.lon)return'<span class="mut">pas de GPS sur ce boîtier</span>';
+  if(!s.fix)return'<span class="mut">ce collier n\'a pas de GPS</span>';
+  const q=proj([[s.lat,s.lon],[st.lat,st.lon]]),age=st.pt&&state.now>=st.pt?state.now-st.pt:-1;
+  return"<b>"+fmtDist(Math.hypot(q[1][0],q[1][1]))+"</b>"+(age<0||age>OLDPOS||st.zone===1?'<div class="mut">ancienne position'+(age>=0?" ("+ago(age)+")":"")+"</div>":"")}
+function modeCell(n){
+  if(!n.self&&!n.st)return'<span class="mut">inconnu</span>';
+  return n.self||n.st.cfg?'<span class="tag cfg">Paramétrage</span>':'<span class="tag">Normal</span>'}
+
 function renderNodes(){
   const s=state.self;
   const rows=[{id:s.id,name:s.name,short:s.short,heard:0,snr:null,self:true,st:{zone:s.zone,dist:s.dist,v:s.fence.v,t:s.fence.t,bat:s.bat,sats:s.sats}}].concat(state.nodes);
@@ -265,12 +340,13 @@ function renderNodes(){
     else{selected.add(s.id);state.nodes.filter(n=>n.st).forEach(n=>selected.add(n.id))}}
   $("nodes").innerHTML=rows.map(n=>{
     const [cls,label]=rowState(n);const st=n.st;
-    const info=st&&st.zone!=null?(ZONES[st.zone]+(st.zone>=2?" "+st.dist+" m":"")+(st.bat>=0?" · 🔋"+st.bat+" %":"")):"";
+    const info=st&&st.zone!=null?(ZONES[st.zone]+(st.zone>=2?" · "+Math.abs(st.dist)+" m du bord":"")+(st.bat>=0?" · 🔋"+st.bat+" %":"")):"";
     return '<tr class="'+(n.self?"self":"")+'"><td><input type="checkbox" data-id="'+n.id+'" '+(selected.has(n.id)?"checked":"")+'></td>'+
-      '<td><div class="id">'+esc(n.id)+(n.self?' <span class="mut">(ce collier)</span>':"")+'</div><div class="mut">'+esc(n.name||"")+'</div></td>'+
+      '<td class="id1"><div class="id">'+esc(n.id)+(n.self?' <span class="mut">(ce collier)</span>':"")+'</div><div class="mut">'+esc(n.name||"")+'</div></td>'+
+      '<td class="c2" data-l="Distance">'+distCell(n)+'</td><td data-l="Mode (GPIO 17)">'+modeCell(n)+'</td>'+
       '<td class="hide mut">'+(n.self?"—":(n.snr!=null?n.snr+" dB":"")+(n.hops>0?" · "+n.hops+" saut"+(n.hops>1?"s":""):""))+'</td>'+
-      '<td class="mut">'+(n.self?"maintenant":(st&&st.age!=null?ago(st.age):ago(n.heard)))+'<br>'+esc(info)+'</td>'+
-      '<td class="'+cls+'"><span class="dot"></span>'+esc(label)+'</td></tr>'}).join("");
+      '<td class="mut c2" data-l="Dernière info">'+(n.self?"maintenant":(st&&st.age!=null?ago(st.age):ago(n.heard)))+'<br>'+esc(info)+'</td>'+
+      '<td data-l="État" class="'+cls+'"><span class="dot"></span>'+esc(label)+'</td></tr>'}).join("");
   $("nodes").querySelectorAll("input[type=checkbox]").forEach(cb=>cb.onchange=()=>{cb.checked?selected.add(cb.dataset.id):selected.delete(cb.dataset.id);updateSendButton()});
   updateSendButton()}
 
@@ -296,7 +372,7 @@ function renderSelf(){
 
 function updateSendButton(){
   $("selcount").textContent=selected.size+" collier"+(selected.size>1?"s":"")+" coché"+(selected.size>1?"s":"");
-  $("send").disabled=!state||state.job.active||poly.length<3||!selected.size}
+  $("send").disabled=!state||state.job.active||poly.length<3||!!formErr||selfCrossing(poly)||!selected.size}
 
 async function refresh(){
   try{state=await api("/api/state");
